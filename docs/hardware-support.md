@@ -37,7 +37,8 @@ been tested on real monitors. The per-setting record and the opt-in test for ena
 
 Reports for other models are welcome, whether or not they worked. Include the monitor model, how it is
 connected, and the output of `ddcmux selftest`. The self-test changes brightness briefly and restores it.
-**Remove serial numbers before posting output from `ddcmux list`, `ddcmux doctor`, or any `--json` command.**
+**Remove serial numbers before posting any output.** The self-test, `list`, `doctor`, `identify`, and most
+`--json` output include them.
 
 ## Measured speed
 
@@ -48,7 +49,6 @@ Measured in July 2026 with the three monitors above.
 | `ddcmux list` | 13 ms (607 ms on the first run after a build) |
 | One brightness write, `--no-verify` | 108 ms average |
 | One brightness write, verified | 230 ms average |
-| `ddcmux switch` on three monitors, `--no-verify` | 244 ms |
 | Full `ddcmux setup` walkthrough | About 8 minutes, including deliberate pauses |
 
 DDC/CI is slow, and the graphics driver handles one request at a time, so time grows with the number of

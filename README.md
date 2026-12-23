@@ -34,6 +34,7 @@ ddcmux is not affiliated with NirSoft or its ControlMyMonitor utility.
 
 - 64-bit Windows. Development and testing use Windows 11.
 - Monitors with DDC/CI enabled. Many have a **DDC/CI** switch in the on-screen menu.
+- A different EDID serial on each monitor. Setup stops if two report the same one.
 - A direct connection. Some docks, KVM switches, and adapters do not pass DDC/CI through.
 
 Input switching has been tested on a small number of monitors, and several newer commands have only

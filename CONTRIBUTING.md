@@ -10,8 +10,9 @@ Run `ddcmux doctor` and `ddcmux selftest`, then open an issue with:
 - the command you ran, its output, and its exit code (`$LASTEXITCODE` in PowerShell)
 - relevant lines from `%APPDATA%\DdcMux\ddcmux.log`, if the file exists
 
-**Remove monitor serial numbers and personal paths first.** `ddcmux list`, `ddcmux doctor`, `--json` output,
-`config.json`, and settings snapshots can all contain serials.
+**Remove monitor serial numbers and personal paths first.** Output from `ddcmux selftest`, `doctor`, `list`,
+and `identify`, `--json` output, `ddcmux.log`, `config.json`, and settings snapshots can all contain
+serials.
 
 Report security problems through the [security policy](SECURITY.md) instead.
 

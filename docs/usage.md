@@ -45,7 +45,7 @@ against simulated monitors.
 | `ddcmux set <monitor> <vcp> <value>` | Write a raw VCP value. |
 | `ddcmux settings inspect <monitor\|--all>` | Read each supported setting. |
 | `ddcmux settings adjust <monitor\|--all> <setting> <delta>` | Raise or lower a setting. |
-| `ddcmux settings cycle <monitor\|--all> <setting> <value> [value...]` | Step through a list of values. |
+| `ddcmux settings cycle <monitor\|--all> <setting> <value> <value> [value...]` | Step through a list of two or more values. |
 | `ddcmux settings profiles` | List settings profiles. |
 | `ddcmux settings capture <profile> <monitor\|--all> <setting> [setting...]` | Save current values to a settings profile. |
 | `ddcmux settings apply <profile> <monitor\|--all>` | Apply a settings profile. |
@@ -63,18 +63,21 @@ against simulated monitors.
 | `--verify` | Confirm each write and retry if needed. This is the default. |
 | `--no-verify` | Write without confirming. Fastest, but still reports a write the monitor did not acknowledge. |
 | `--json` | Print machine-readable output where supported. |
-| `--all` | Target every configured monitor. Accepted by `settings`, `power`, and `identify`. |
+| `--all` | Target every configured monitor, or every connected one for `identify`. Accepted by `settings`, `power`, and `identify`. |
 | `-h`, `--help`, `help` | Print the built-in command reference. |
 
-`--verify` and `--no-verify` cannot be combined, and commands that never write reject both.
+`--verify` and `--no-verify` cannot be combined. They apply to the switching commands, `reconcile`, `set`,
+`power on`, `power toggle`, and `settings adjust`, `cycle`, `apply`, and `import`. Other commands reject
+both.
 
 ## Guided setup
 
 Run `ddcmux setup` the first time and whenever your monitor connections change. The wizard:
 
-1. Finds the connected monitors and highlights one at a time with an orange overlay.
-2. Suggests an alias based on position, such as `TopLeft`, `TopRight`, or `Main`.
-3. Reads the monitor's inputs and detects the one in use.
+1. Finds the connected monitors, reads the inputs each one offers, and detects the one in use.
+2. Asks for this computer's source name.
+3. Highlights one monitor at a time with an orange overlay and suggests an alias based on position, such
+   as `TopLeft`, `TopRight`, or `Main`.
 4. Asks which source is on each input. Choose `(nothing connected)` only for an input you know is
    unused.
 
@@ -133,7 +136,7 @@ Once your monitors show another computer, this one may not be able to reach them
 ```text
 ddcmux settings inspect <monitor|--all>
 ddcmux settings adjust <monitor|--all> <setting> <delta>
-ddcmux settings cycle <monitor|--all> <setting> <value> [value...]
+ddcmux settings cycle <monitor|--all> <setting> <value> <value> [value...]
 ```
 
 Each command needs one configured alias or `--all`. `<setting>` is a friendly catalog name, not a code:
@@ -164,7 +167,10 @@ TopLeft   brightness  85      30      100      Applied  -
 ```
 
 The actual output is tab-separated. `adjust` stops at the ends of the monitor's range. `cycle` moves to
-the next value in the order you give; values must be unique whole numbers.
+the next value in the order you give, and needs at least two different whole numbers.
+
+`inspect` reads every setting in the table except `power`, and returns exit code `1` if the monitor does not answer one of
+them, which is normal for a monitor that lacks that control.
 
 ## Settings profiles
 
@@ -184,7 +190,8 @@ ddcmux settings apply Night --all
 ```
 
 Capture is all or nothing: if one value cannot be read, nothing is saved. A settings profile never
-contains input or power, and applying one never changes an input profile.
+contains input or power, and applying one never changes an input profile. `apply --all` covers only the
+monitors saved in that profile.
 
 ## Snapshots
 
@@ -194,11 +201,13 @@ ddcmux settings diff <monitor|--all> <path>
 ddcmux settings import <monitor|--all> <path> [--include-input]
 ```
 
-Export and diff never change a monitor. In diff output, `Applied` marks a value that import would
-change:
+Export and diff never change a monitor. Export replaces an existing file without asking. In diff output,
+`Applied` marks a value that import would change. This example is shortened:
 
 ```text
 > ddcmux settings export TopLeft desk.json
+Saved settings snapshot to 'C:\desk\desk.json'.
+...
 > ddcmux settings diff TopLeft desk.json
 Monitor   Setting     Current  Target  Maximum  Outcome         Detail
 TopLeft   brightness  23       30      100      Applied         -
@@ -277,6 +286,11 @@ decimal.**
 90
 
 > ddcmux set TopLeft 10 70
+╭─────────┬─────┬────────┬─────────╮
+│ Monitor │ VCP │ Target │ Result  │
+├─────────┼─────┼────────┼─────────┤
+│ TopLeft │ 10  │ 70     │ applied │
+╰─────────┴─────┴────────┴─────────╯
 ```
 
 `<monitor>` can be an alias, an EDID serial, a current `\\.\DISPLAYn` name, or a model name that matches
@@ -324,7 +338,8 @@ $status = ddcmux status --json | ConvertFrom-Json
 $status.monitors | Where-Object source -ne $status.desiredSource
 ```
 
-Commands that change something return `anyFailed` and a `results` list:
+Switching commands and `set` return `anyFailed` and a `results` list. `settings` and `power` changes add
+more fields, such as the value before the change:
 
 ```json
 {
@@ -386,7 +401,7 @@ Unregister-ScheduledTask -TaskName 'ddcmux reconcile on resume'
 |---|---|
 | `config.json` | Sources, monitors, and settings profiles, in schema v4. |
 | `config.v3.bak` | A one-time backup made when an older schema v3 file is upgraded. |
-| `ddcmux.log` | Failed switches. Kept under 64 KB, and created only after a failure. |
+| `ddcmux.log` | Failed switches, settings changes, and power changes. Kept to 64 KB, and created only after a failure. |
 | `Launchers\` | Generated Stream Deck launchers. |
 
 A complete configuration for two sources, three monitors, and one settings profile:
@@ -456,8 +471,8 @@ A complete configuration for two sources, three monitors, and one settings profi
 ### Use a different configuration file
 
 To experiment without touching your real configuration, set both `DDCMUX_CONFIG_PATH` and
-`DDCMUX_LEGACY_CONFIG_PATH`. They must be different files on a local drive, outside your AppData folder, and
-share a parent folder:
+`DDCMUX_LEGACY_CONFIG_PATH`. They must be different files on a local drive, outside `%APPDATA%`, and share a
+parent folder:
 
 ```powershell
 $env:DDCMUX_CONFIG_PATH = 'C:\ddcmux-test\config.json'
@@ -465,21 +480,26 @@ $env:DDCMUX_LEGACY_CONFIG_PATH = 'C:\ddcmux-test\legacy.json'
 ddcmux setup
 ```
 
-This changes only where settings are stored. Commands still control your real monitors.
+This changes only where the configuration is stored. Commands still control your real monitors, and
+failures are still logged to `%APPDATA%\DdcMux\ddcmux.log`.
 
 ### Move from the PowerShell version
 
 If `%APPDATA%\ControlMyMonitorWrapper\config.json` exists and there is no `ddcmux` configuration, `ddcmux`
-converts it on first use and leaves the old file untouched. The `legacy/` directory is retained historical material and is not a supported entry point.
+converts it on first use and leaves the old file untouched. Only input settings are converted, with a
+warning about anything left out. `power`, `identify`, and the snapshot commands do not convert it, so run
+`ddcmux profiles` first.
+
+The `legacy/` directory is retained historical material and is not a supported entry point.
 
 ## Exit codes
 
 | Code | Meaning |
 |---:|---|
-| `0` | Success. Warnings such as `no live source` or `not connected` do not by themselves cause a failure. |
-| `1` | Partial: at least one monitor operation failed, the desired source could not be saved, or another `ddcmux` was using the monitors. |
-| `2` | Configuration or usage error, such as an unknown source or alias. |
-| `3` | No monitors were detected. |
+| `0` | Success. When switching, warnings such as `no live source` or `not connected` do not by themselves cause a failure. |
+| `1` | Partial: at least one monitor operation failed, a `settings` or `power` target was not connected, the desired source could not be saved, or another `ddcmux` was using the monitors. |
+| `2` | Configuration or usage error, such as an unknown source or alias, a problem found by `doctor`, or a cancelled setup. |
+| `3` | No monitors were detected, or none of the ones you chose. |
 
 PowerShell stores the code in `$LASTEXITCODE`.
 
@@ -505,8 +525,10 @@ The monitor is off or Windows no longer sees it. Turn it on and run `ddcmux reco
 ### Several monitors report the same EDID serial
 
 Some models report no serial (shown as `0`) or the same one on every unit. `ddcmux` cannot tell those
-apart, so it leaves them unchanged and reports a failure instead of guessing. Other monitors are still
-switched. `ddcmux get` and `ddcmux set` can address one of them by its current `\\.\DISPLAYn` name.
+apart. While they are connected, `setup`, `settings`, and `power` stop with an error. With an existing
+configuration, switching leaves those monitors unchanged, reports a failure instead of guessing, and still
+switches the others. `ddcmux get` and `ddcmux set` can address one of them by its current `\\.\DISPLAYn`
+name.
 
 ### A monitor is unreachable after switching
 

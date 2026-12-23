@@ -219,7 +219,7 @@ public static class Program
               ddcmux set <monitor> <vcp> <value>  write a raw VCP code
               ddcmux settings inspect <monitor|--all>
               ddcmux settings adjust <monitor|--all> <setting> <delta>
-              ddcmux settings cycle <monitor|--all> <setting> <value> [value...]
+              ddcmux settings cycle <monitor|--all> <setting> <value> <value> [value...]
               ddcmux settings profiles
               ddcmux settings capture <profile> <monitor|--all> <setting> [setting...]
               ddcmux settings apply <profile> <monitor|--all>
