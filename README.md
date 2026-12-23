@@ -1,5 +1,7 @@
 # ddcmux
 
+![Assisted with AI](https://img.shields.io/badge/Assisted%20with-AI-blue)
+
 Switch every monitor on your desk between computers with one command or one Stream Deck button.
 
 `ddcmux` is a small Windows command-line tool that changes monitor inputs over DDC/CI, the control
