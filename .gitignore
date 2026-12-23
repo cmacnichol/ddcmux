@@ -1,0 +1,26 @@
+# Executables
+ControlMyMonitor.exe
+
+# PowerShell / General
+*.log
+*.tmp
+*.zip
+*.nupkg
+.vscode/
+.vs/
+.idea/
+
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Agent scratch: git worktrees and local settings
+.claude/worktrees/
+.claude/settings.local.json
+
+bin/
+obj/
+
+/release/*
+!/release/.gitkeep

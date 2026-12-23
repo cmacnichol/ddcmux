@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\DdcMux.Core\DdcMux.Core.csproj" />
+    <ProjectReference Include="..\DdcMux.Hardware\DdcMux.Hardware.csproj" />
+    <InternalsVisibleTo Include="DdcMux.Cli.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console" Version="0.57.2" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>ddcmux</AssemblyName>
+    <RootNamespace>DdcMux.Cli</RootNamespace>
+    <ApplicationIcon>Assets\ddcmux.ico</ApplicationIcon>
+    <PublishAot>true</PublishAot>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <Target Name="CopyReleaseExecutable" AfterTargets="Publish">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\..\..\release" />
+    <Copy SourceFiles="$(PublishDir)ddcmux.exe"
+          DestinationFiles="$(MSBuildProjectDirectory)\..\..\release\ddcmux.exe" />
+  </Target>
+
+</Project>

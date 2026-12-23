@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "exportedAtUtc": "2026-07-31T12:34:56+00:00",
+  "monitors": [
+    {
+      "alias": "TopLeft",
+      "edidSerial": "1002",
+      "model": "Q27G2G4",
+      "settings": [
+        {
+          "name": "brightness",
+          "vcp": "10",
+          "value": 40,
+          "maximum": 100,
+          "importPolicy": "Default"
+        },
+        {
+          "name": "blue-gain",
+          "vcp": "1A",
+          "value": 75,
+          "maximum": 100,
+          "importPolicy": "Default"
+        },
+        {
+          "name": "input-select",
+          "vcp": "60",
+          "value": 17,
+          "maximum": 255,
+          "importPolicy": "ExplicitInputOptIn"
+        }
+      ]
+    }
+  ]
+}

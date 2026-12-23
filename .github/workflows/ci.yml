@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: .NET tests
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # Tests that talk to a physical monitor skip themselves unless DDCMUX_RUN_HARDWARE_TESTS is 1.
+      # Never set it here.
+      - name: Test
+        shell: pwsh
+        run: dotnet test ddcmux.sln -c Release
+
+  publish:
+    name: NativeAOT publish and script tests
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish NativeAOT executable
+        shell: pwsh
+        run: dotnet publish src/DdcMux.Cli/DdcMux.Cli.csproj -c Release
+
+      - name: Test profile launcher script
+        shell: pwsh
+        run: ./tests/New-DdcMuxProfileLauncher.Tests.ps1
+
+      - name: Test resume task script
+        shell: pwsh
+        run: ./tests/Register-DdcMuxResumeTask.Tests.ps1

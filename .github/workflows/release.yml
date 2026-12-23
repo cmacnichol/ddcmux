@@ -1,0 +1,123 @@
+name: Release ddcmux
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  # On request: releases the current main commit as the project version, creating the tag.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Validate release tag and project version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          [xml]$project = Get-Content -Raw 'src/DdcMux.Cli/DdcMux.Cli.csproj'
+          $versionNodes = $project.SelectNodes('/Project/PropertyGroup/Version')
+          if ($versionNodes.Count -ne 1) {
+              throw "DdcMux.Cli.csproj must contain exactly one Version element."
+          }
+          $projectVersion = $versionNodes[0].InnerText.Trim()
+
+          $onRequest = $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch'
+          if ($onRequest) {
+              if ($env:GITHUB_REF -ne 'refs/heads/main') {
+                  throw "Run this workflow from main, not '$env:GITHUB_REF'."
+              }
+              $tag = "v$projectVersion"
+          }
+          else {
+              $tag = $env:RELEASE_TAG
+          }
+
+          if ($tag -notmatch '^v(?<version>\d+\.\d+\.\d+)$') {
+              throw "Release tag '$tag' must use v<major>.<minor>.<patch>."
+          }
+          $releaseVersion = $Matches.version
+          if ($projectVersion -ne $releaseVersion) {
+              throw "Tag version '$releaseVersion' does not match project version '$projectVersion'."
+          }
+
+          # Fail before the build, not after it. A tag left on this same commit by a failed run is
+          # reused, so that run can simply be repeated.
+          $nextStep = "Update Version in src/DdcMux.Cli/DdcMux.Cli.csproj on main, then try again."
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName |
+              ConvertFrom-Json
+          if ($releases.tagName -contains $tag) {
+              throw "Release '$tag' already exists. $nextStep"
+          }
+          if ($onRequest) {
+              $existing = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
+                  ConvertFrom-Json | Where-Object ref -eq "refs/tags/$tag"
+              if ($existing -and $existing.object.sha -ne $env:GITHUB_SHA) {
+                  throw "Tag '$tag' already exists on a different commit. $nextStep"
+              }
+              $createTag = if ($existing) { 'false' } else { 'true' }
+              Add-Content -Path $env:GITHUB_ENV -Value "CREATE_TAG=$createTag" -Encoding utf8
+          }
+
+          Add-Content -Path $env:GITHUB_ENV -Value "RELEASE_TAG=$tag" -Encoding utf8
+          Add-Content -Path $env:GITHUB_ENV -Value "RELEASE_VERSION=$releaseVersion" -Encoding utf8
+
+      - name: Restore
+        shell: pwsh
+        run: dotnet restore ddcmux.sln
+
+      - name: Test
+        shell: pwsh
+        run: dotnet test ddcmux.sln -c Release --no-restore
+
+      - name: Publish NativeAOT executable
+        shell: pwsh
+        run: dotnet publish src/DdcMux.Cli/DdcMux.Cli.csproj -c Release --no-restore
+
+      - name: Verify executable metadata
+        shell: pwsh
+        run: |
+          $exe = Get-Item 'release/ddcmux.exe' -ErrorAction Stop
+          $versionInfo = $exe.VersionInfo
+          $expectedFileVersion = "$env:RELEASE_VERSION.0"
+          if ($versionInfo.FileVersion -ne $expectedFileVersion) {
+              throw "Expected FileVersion '$expectedFileVersion', found '$($versionInfo.FileVersion)'."
+          }
+          if ($versionInfo.ProductVersion -ne $env:RELEASE_VERSION) {
+              throw "Expected ProductVersion '$env:RELEASE_VERSION', found '$($versionInfo.ProductVersion)'."
+          }
+
+      - name: Create release tag
+        if: github.event_name == 'workflow_dispatch' && env.CREATE_TAG == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$env:GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$env:RELEASE_TAG" -f "sha=$env:GITHUB_SHA" --silent
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:RELEASE_TAG 'release/ddcmux.exe' --verify-tag --generate-notes
