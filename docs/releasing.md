@@ -20,8 +20,11 @@ git push origin v1.0.0
 ```
 
 The workflow runs the tests and the NativeAOT publish, checks the version metadata, then creates a
-GitHub Release containing `release/ddcmux.exe`. Tests that need a physical monitor are skipped. Confirm
-that the workflow passed and the file is attached before announcing the release.
+GitHub Release containing `ddcmux.exe` and `THIRD-PARTY-NOTICES.txt`. Tests that need a physical monitor
+are skipped. Confirm that the workflow passed and both files are attached before announcing the release.
+
+When you add a package or move to a new .NET version, update `THIRD-PARTY-NOTICES.txt`. Check for code that a
+package bundles from other projects, because its own license file may not mention it.
 
 `release/ddcmux.exe` is a build output and is not tracked in Git. A locally built executable contains your
 local build path, so distribute only the one built by the workflow.

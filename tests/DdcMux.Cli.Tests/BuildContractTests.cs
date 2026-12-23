@@ -47,6 +47,23 @@ public sealed class BuildContractTests
             releaseCopy.Attribute("DestinationFiles")?.Value);
     }
 
+    /// <summary>A package added to the executable needs its license notice added too.</summary>
+    [Fact]
+    public void ThirdPartyNoticesCoverEveryShippedPackage()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var notices = File.ReadAllText(Path.Combine(repositoryRoot, "THIRD-PARTY-NOTICES.txt"));
+        var packages = Directory
+            .EnumerateFiles(Path.Combine(repositoryRoot, "src"), "*.csproj", SearchOption.AllDirectories)
+            .SelectMany(path => XDocument.Load(path).Descendants("PackageReference"))
+            .Select(reference => reference.Attribute("Include")!.Value)
+            .ToArray();
+
+        Assert.NotEmpty(packages);
+        Assert.All(packages, package => Assert.Contains(package, notices, StringComparison.Ordinal));
+        Assert.Contains(".NET runtime and libraries", notices, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ReleaseWorkflowPublishesOnlyValidatedVersionTags()
     {
@@ -106,7 +123,7 @@ public sealed class BuildContractTests
         Assert.True(metadataGate >= 0 && tagCreation > metadataGate && releaseCreation > tagCreation);
         var releaseStep = workflow[releaseCreation..];
         Assert.Contains(
-            "gh release create $env:RELEASE_TAG 'release/ddcmux.exe' --verify-tag --generate-notes",
+            "gh release create $env:RELEASE_TAG 'release/ddcmux.exe' 'THIRD-PARTY-NOTICES.txt' --verify-tag --generate-notes",
             releaseStep,
             StringComparison.Ordinal);
         Assert.DoesNotContain("git commit", workflow, StringComparison.OrdinalIgnoreCase);

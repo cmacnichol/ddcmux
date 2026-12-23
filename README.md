@@ -157,4 +157,5 @@ ddcmux is developed with the help of AI coding tools.
 
 ## License
 
-ddcmux is available under the [MIT License](LICENSE).
+ddcmux is available under the [MIT License](LICENSE). The executable includes third-party software
+listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
