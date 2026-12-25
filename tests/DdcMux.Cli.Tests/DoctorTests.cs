@@ -69,6 +69,33 @@ public class DoctorTests
     }
 
     [Fact]
+    public void ReportsASourceThatIsOnNoInput()
+    {
+        var cfg = HealthyConfig();
+        cfg.Sources.Add("Typo");
+
+        var findings = DoctorFlow.Check(ContextFor(FakeHardware.ThreeMonitorRig(), cfg));
+
+        var finding = Assert.Single(findings, f => !f.Ok);
+        Assert.Equal("Typo", finding.Subject);
+        Assert.Contains("ddcmux setup", finding.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReportsASourceThatIsOnTwoInputsOfOneMonitor()
+    {
+        var cfg = HealthyConfig();
+        cfg.FindByAlias("TopLeft")!.Inputs.Add(new InputMapping { Value = 15, Label = "home" });
+
+        var findings = DoctorFlow.Check(ContextFor(FakeHardware.ThreeMonitorRig(), cfg));
+
+        var finding = Assert.Single(findings, f => !f.Ok);
+        Assert.Equal("TopLeft", finding.Subject);
+        Assert.Contains("17 and 15", finding.Detail, StringComparison.Ordinal);
+        Assert.Contains("always selects input 17", finding.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReportsTwoAliasesCollapsingOntoOnePanel()
     {
         var cfg = HealthyConfig();

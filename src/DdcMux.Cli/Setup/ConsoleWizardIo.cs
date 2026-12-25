@@ -16,6 +16,15 @@ public sealed class ConsoleWizardIo : IWizardIo
     private bool _identificationActive;
 
     /// <summary>
+    /// Whether the prompts below can work here. Spectre throws from the first prompt when there is
+    /// no keyboard to read or no ANSI terminal to draw on, as under a scheduled task or a pipe.
+    /// </summary>
+    internal static bool CanPrompt() =>
+        !Console.IsInputRedirected &&
+        !Console.IsOutputRedirected &&
+        AnsiConsole.Profile.Capabilities is { Interactive: true, Ansi: true };
+
+    /// <summary>
     /// The prompt carries typed choices rather than magic strings. A canonical source is therefore
     /// still selectable when its literal text happens to equal one of the two display sentinels.
     /// </summary>

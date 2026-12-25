@@ -15,7 +15,7 @@ is baked in, and a moved executable fails silently from a Stream Deck button.
 .\New-DdcMuxProfileLauncher.ps1 -DdcMuxPath '..\release\ddcmux.exe'
 
 .EXAMPLE
-.\New-DdcMuxProfileLauncher.ps1 -DdcMuxPath 'C:\Tools\ddcmux.exe' -ProfileName 'Work' -Verify
+.\New-DdcMuxProfileLauncher.ps1 -DdcMuxPath "$env:LOCALAPPDATA\Programs\ddcmux\ddcmux.exe" -ProfileName 'Work' -Verify
 #>
 [CmdletBinding()]
 param(

@@ -45,8 +45,9 @@ public static class FirstRun
     /// changes it.
     /// </summary>
     internal static Func<ParsedArgs, CommandContext, ExitCode> SetupRunner { get; set; } =
-        (args, ctx) =>
-            SetupCommand.Run(args, ctx, new ConsoleWizardIo(), CreateIdentifier(ctx.Hardware));
+        (args, ctx) => SetupCommand.CanPrompt()
+            ? SetupCommand.Run(args, ctx, new ConsoleWizardIo(), CreateIdentifier(ctx.Hardware))
+            : SetupCommand.RefuseWithoutConsole(args);
 
     /// <summary>
     /// Bare first run must remain read-only until the user explicitly chooses to probe an input.

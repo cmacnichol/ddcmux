@@ -100,7 +100,7 @@ public static class ConfigMigration
         }
         catch (JsonException ex)
         {
-            throw new ConfigException($"Legacy config is not valid JSON: {ex.Message}", ex);
+            throw InvalidLegacyConfig(ex);
         }
 
         var warnings = new List<string>();
@@ -110,9 +110,16 @@ public static class ConfigMigration
         // idempotent when a caller hands it an already-migrated config.
         if (legacy.Monitors.ValueKind == JsonValueKind.Array)
         {
-            var existing = JsonSerializer.Deserialize(json, DdcMuxJsonContext.Default.DdcMuxConfig)
-                           ?? new DdcMuxConfig();
-            return new MigrationResult(existing, warnings, errors);
+            try
+            {
+                var existing = JsonSerializer.Deserialize(json, DdcMuxJsonContext.Default.DdcMuxConfig)
+                               ?? new DdcMuxConfig();
+                return new MigrationResult(existing, warnings, errors);
+            }
+            catch (JsonException ex)
+            {
+                throw InvalidLegacyConfig(ex);
+            }
         }
 
         var config = new DdcMuxConfig { SchemaVersion = 3 };
@@ -130,7 +137,19 @@ public static class ConfigMigration
                     continue;
                 }
 
-                var entry = prop.Value.Deserialize(DdcMuxJsonContext.Default.LegacyMonitorEntry);
+                LegacyMonitorEntry? entry;
+                try
+                {
+                    entry = prop.Value.Deserialize(DdcMuxJsonContext.Default.LegacyMonitorEntry);
+                }
+                catch (JsonException)
+                {
+                    warnings.Add(
+                        $"Monitor alias '{prop.Name}' is not in a format this version can read and " +
+                        "cannot be migrated. Run 'ddcmux setup' to re-detect it.");
+                    continue;
+                }
+
                 if (entry is null || string.IsNullOrWhiteSpace(entry.EdidSerial))
                 {
                     warnings.Add(
@@ -143,7 +162,7 @@ public static class ConfigMigration
                 {
                     Alias = prop.Name,
                     EdidSerial = entry.EdidSerial,
-                    Model = entry.Model,
+                    Model = entry.Model ?? "",
                     Uid = entry.Uid
                 });
             }
@@ -151,13 +170,19 @@ public static class ConfigMigration
 
         var claimedBy = new Dictionary<(string Alias, uint Value), string>();
 
-        foreach (var (profileName, entries) in legacy.Profiles)
+        foreach (var (profileName, entries) in legacy.Profiles ?? [])
         {
             var assignedInProfile = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
             bool profileContributed = false;
 
-            foreach (var entry in entries)
+            foreach (var entry in entries ?? [])
             {
+                if (entry is null)
+                {
+                    warnings.Add($"Profile '{profileName}' has an empty entry; skipped.");
+                    continue;
+                }
+
                 if (!VcpCode.TryParse(entry.VCPCode, out var code))
                 {
                     warnings.Add($"Profile '{profileName}' has an unparseable VCP code " +
@@ -174,11 +199,18 @@ public static class ConfigMigration
                     continue;
                 }
 
-                var monitor = config.FindByAlias(entry.Monitor);
+                var monitor = entry.Monitor is null ? null : config.FindByAlias(entry.Monitor);
                 if (monitor is null)
                 {
                     warnings.Add($"Profile '{profileName}' references monitor '{entry.Monitor}', " +
                                  "which has no usable identity; entry skipped.");
+                    continue;
+                }
+
+                if (entry.Value < 0)
+                {
+                    warnings.Add($"Profile '{profileName}' has an invalid input value " +
+                                 $"({entry.Value}) for monitor '{entry.Monitor}'; skipped.");
                     continue;
                 }
 
@@ -220,4 +252,7 @@ public static class ConfigMigration
 
         return new MigrationResult(config, warnings, errors);
     }
+
+    private static ConfigException InvalidLegacyConfig(JsonException exception) =>
+        new($"The PowerShell version's config could not be read: {exception.Message}", exception);
 }

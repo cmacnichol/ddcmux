@@ -37,6 +37,23 @@ public sealed class CycleCommandTests
         Assert.Equal(18u, hardware.PanelBySerial("1002").Values[VcpCode.InputSelect]);
     }
 
+    [Fact]
+    public void RepeatedCyclingGetsPastASourceThatIsOnNoInput()
+    {
+        var hardware = FakeHardware.ThreeMonitorRig();
+        var context = ContextFor(hardware);
+        context.Config.Sources.Insert(1, "Typo");
+        var selected = new List<string?>();
+
+        for (var press = 0; press < 3; press++)
+        {
+            CycleFlow.Cycle(context, verify: false);
+            selected.Add(context.Config.DesiredSource);
+        }
+
+        Assert.Equal(["Work", "Home", "Work"], selected);
+    }
+
     [Theory]
     [InlineData("--no-verify")]
     [InlineData("--json")]

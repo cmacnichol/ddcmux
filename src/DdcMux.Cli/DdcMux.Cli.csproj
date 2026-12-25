@@ -29,6 +29,12 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!-- Windows loads DLLs such as bcrypt.dll before any ddcmux code runs, looking beside ddcmux.exe
+       first. 0x800 is LOAD_LIBRARY_SEARCH_SYSTEM32. NativeLibraryPolicy.cs covers later imports. -->
+  <ItemGroup>
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+  </ItemGroup>
+
   <Target Name="CopyReleaseExecutable" AfterTargets="Publish">
     <MakeDir Directories="$(MSBuildProjectDirectory)\..\..\release" />
     <Copy SourceFiles="$(PublishDir)ddcmux.exe"

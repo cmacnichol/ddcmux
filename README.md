@@ -55,8 +55,11 @@ dotnet publish src/DdcMux.Cli -c Release
 
 This creates `release/ddcmux.exe`. Use PowerShell or a Visual Studio Developer Prompt, not Git Bash.
 
-To run it as plain `ddcmux`, copy it to a permanent folder such as `C:\Tools` and add that folder to your
-user `Path` under **Edit environment variables for your account**.
+To run it as plain `ddcmux`, copy it to `%LOCALAPPDATA%\Programs\ddcmux` and add that folder to your user
+`Path` under **Edit environment variables for your account**.
+
+Avoid a new folder directly under `C:\`. By default, other people who sign in to the PC can change files
+there, including a program that your buttons and scheduled task run as you.
 
 ## Quick start
 
@@ -96,7 +99,7 @@ Then switch to a source by name, using a name you chose in setup, or cycle to th
 | `ddcmux reconcile` | Reapply the last source to any monitor that missed it. |
 | `ddcmux list` / `ddcmux doctor` | List connected monitors / check the configuration. |
 | `ddcmux settings adjust --all brightness -10` | Dim every monitor by 10. |
-| `ddcmux power <on\|off\|toggle> <monitor\|--all>` | Turn monitors on or off. |
+| `ddcmux power <on\|off\|toggle> <monitor\|--all>` | Turn monitors off. Turning them [back on](docs/usage.md#power) is not supported yet. |
 | `ddcmux identify <monitor\|--all>` | Show which physical monitor is which. |
 | `ddcmux help` | Print every command and option. |
 

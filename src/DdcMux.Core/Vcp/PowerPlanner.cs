@@ -5,6 +5,13 @@ public enum PowerAction { On, Off, Toggle }
 /// <summary>Plans conservative D6 power changes without writing hardware.</summary>
 public sealed class PowerPlanner(IMonitorHardware hardware)
 {
+    /// <summary>
+    /// D6 has no approved settle policy until power-on has been characterized on a real monitor, so
+    /// ddcmux cannot say whether a monitor came back on.
+    /// </summary>
+    private const string PowerOnUnavailable =
+        "ddcmux cannot turn monitors on yet. Use the monitor's power button.";
+
     public VcpWritePlan Plan(
         PowerAction action,
         IReadOnlyList<SelectedMonitor> monitors)
@@ -32,7 +39,7 @@ public sealed class PowerPlanner(IMonitorHardware hardware)
                 monitor,
                 setting,
                 VcpOperationOutcome.Unsupported,
-                "Power-on is unavailable until D6 characterization approves a settle policy.",
+                PowerOnUnavailable,
                 target: 1)));
             return Plan(action, writes, preflight);
         }
@@ -73,7 +80,7 @@ public sealed class PowerPlanner(IMonitorHardware hardware)
                     monitor,
                     setting,
                     VcpOperationOutcome.Unsupported,
-                    "Power-on is unavailable until D6 characterization approves a settle policy.",
+                    PowerOnUnavailable,
                     reading.Current,
                     target,
                     reading.Maximum));

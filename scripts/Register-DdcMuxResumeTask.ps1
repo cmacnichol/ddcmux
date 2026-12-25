@@ -8,7 +8,7 @@ cannot watch for that, so Windows Task Scheduler provides the trigger instead. T
 of the value a resident daemon would add, with nothing running in the background.
 
 .EXAMPLE
-.\Register-DdcMuxResumeTask.ps1 -DdcMuxPath 'C:\Tools\ddcmux.exe'
+.\Register-DdcMuxResumeTask.ps1 -DdcMuxPath "$env:LOCALAPPDATA\Programs\ddcmux\ddcmux.exe"
 #>
 param(
     [Parameter(Mandatory)] [string]$DdcMuxPath,
