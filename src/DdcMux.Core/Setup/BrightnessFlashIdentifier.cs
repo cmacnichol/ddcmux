@@ -3,6 +3,13 @@ using System.Runtime.ExceptionServices;
 namespace DdcMux.Core.Setup;
 
 /// <summary>
+/// Brightness may not be back to what it was. This is its own type so that setup can tell the user
+/// and carry on, without also hiding unrelated failures.
+/// </summary>
+public sealed class BrightnessRestoreException(string message, Exception? inner = null)
+    : Exception(message, inner);
+
+/// <summary>
 /// Identifies a monitor by dimming or brightening it, and restores the original on dispose.
 ///
 /// This is the fallback for a panel with no Windows desktop bounds, where no overlay window can be
@@ -211,8 +218,9 @@ public sealed class BrightnessFlashIdentifier(IMonitorHardware hardware) : IMoni
 
         return (
             false,
-            new InvalidOperationException(
-                $"Could not confirm restore of brightness to {original}.",
+            new BrightnessRestoreException(
+                $"Could not confirm that {identity.Model} (serial {identity.EdidSerial}) was restored " +
+                $"to brightness {original}. Check it, and use its own buttons to set it if needed.",
                 failures.Count == 0 ? null : new AggregateException(failures)));
     }
 

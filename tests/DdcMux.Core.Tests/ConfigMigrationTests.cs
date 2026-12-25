@@ -165,6 +165,51 @@ public class ConfigMigrationTests
         Assert.Empty(result.Config.FindByAlias("TopLeft")!.Inputs);
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{ \"Work\": null }")]
+    [InlineData("{ \"Work\": [ null ] }")]
+    [InlineData("{ \"Work\": [ { \"Value\": 17, \"VCPCode\": null, \"Monitor\": \"TopLeft\" } ] }")]
+    [InlineData("{ \"Work\": [ { \"Value\": 17, \"VCPCode\": \"60\", \"Monitor\": null } ] }")]
+    [InlineData("{ \"Work\": [ { \"Value\": -1, \"VCPCode\": \"60\", \"Monitor\": \"TopLeft\" } ] }")]
+    public void UnusableProfileDataIsSkippedAndTheMonitorIsStillMigrated(string profiles)
+    {
+        var result = ConfigMigration.FromLegacyJson($$"""
+        {
+          "SchemaVersion": 2,
+          "Profiles": {{profiles}},
+          "Monitors": { "TopLeft": { "EdidSerial": "1002", "Model": null, "Uid": 268 } }
+        }
+        """);
+
+        var monitor = Assert.Single(result.Config.Monitors);
+        Assert.Equal("1002", monitor.EdidSerial);
+        Assert.Equal("", monitor.Model);
+        Assert.Empty(monitor.Inputs);
+        Assert.Empty(result.Config.Sources);
+        Assert.Empty(result.Errors);
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("[]")]
+    [InlineData("{ \"EdidSerial\": \"1002\", \"Uid\": \"not a number\" }")]
+    public void AMonitorEntryOfTheWrongShapeIsReportedAndSkipped(string entry)
+    {
+        var result = ConfigMigration.FromLegacyJson($$"""
+        { "Monitors": { "Broken": {{entry}}, "Good": { "EdidSerial": "1001" } }, "Profiles": {} }
+        """);
+
+        Assert.Equal("Good", Assert.Single(result.Config.Monitors).Alias);
+        Assert.Contains(result.Warnings, w => w.Contains("Broken") && w.Contains("ddcmux setup"));
+    }
+
+    [Theory]
+    [InlineData("{ \"Monitors\": [ 5 ] }")]
+    [InlineData("{ \"Monitors\": {}, \"Profiles\": 5 }")]
+    public void ALegacyFileOfTheWrongShapeIsAConfigError(string json)
+        => Assert.Throws<ConfigException>(() => ConfigMigration.FromLegacyJson(json));
+
     [Fact]
     public void ThrowsConfigExceptionOnMalformedLegacyJson()
         => Assert.Throws<ConfigException>(() => ConfigMigration.FromLegacyJson("{ nope"));

@@ -62,7 +62,9 @@ public static class ProfilesCommand
         }
 
         AnsiConsole.Write(table);
-        AnsiConsole.MarkupLine("[dim]Bare 'ddcmux' advances through this order and wraps.[/]");
+        AnsiConsole.MarkupLine(
+            "[dim]Bare 'ddcmux' advances through this order and wraps. It skips a profile that no " +
+            "connected monitor has.[/]");
         return ExitCode.Ok;
     }
 }

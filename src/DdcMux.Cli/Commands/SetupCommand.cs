@@ -11,6 +11,9 @@ namespace DdcMux.Cli;
 /// </summary>
 public static class SetupCommand
 {
+    /// <summary>Tests replace this and restore it; production never changes it.</summary>
+    internal static Func<bool> CanPrompt { get; set; } = ConsoleWizardIo.CanPrompt;
+
     public static ExitCode Run(ParsedArgs args)
     {
         if (args.Operands.Length > 0)
@@ -18,6 +21,9 @@ public static class SetupCommand
 
         if (args.Json)
             return RefuseJson(args);
+
+        if (!CanPrompt())
+            return RefuseWithoutConsole(args);
 
         if (!HardwareLock.TryAcquire(TimeSpan.FromSeconds(5), out var hardwareLock))
         {
@@ -89,6 +95,13 @@ public static class SetupCommand
         Reporter.WriteCommandError(
             args,
             "'ddcmux setup' is interactive and has no --json form. Run it without --json.",
+            ExitCode.ConfigError);
+
+    internal static ExitCode RefuseWithoutConsole(ParsedArgs args) =>
+        Reporter.WriteCommandError(
+            args,
+            "Setup asks questions, so it needs an interactive terminal. Open PowerShell or Windows " +
+            "Terminal and run 'ddcmux setup' there, without redirecting its input or output.",
             ExitCode.ConfigError);
 
     private static ExitCode RefuseOperands(ParsedArgs args) =>

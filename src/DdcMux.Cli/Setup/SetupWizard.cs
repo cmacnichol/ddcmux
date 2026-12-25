@@ -83,16 +83,11 @@ public static class SetupWizard
                 {
                     var previous = identified;
                     identified = null;
-                    previous?.Dispose();
+                    Release(previous, io);
                     identifiedIndex = model.Index;
 
                     if (!model.Complete)
-                    {
-                        identified = identifier.Identify(
-                            model.Current,
-                            model.Index + 1,
-                            model.Monitors.Count);
-                    }
+                        identified = Identify(model, io, identifier);
                 }
 
                 io.SetIdentificationActive(
@@ -143,7 +138,7 @@ public static class SetupWizard
                         // bounds and HWND are therefore invalid even when the same panel remains.
                         var markerBeforeProbe = identified;
                         identified = null;
-                        markerBeforeProbe?.Dispose();
+                        Release(markerBeforeProbe, io);
                         identifiedIndex = -1;
                         RunProbe(model, io, probe, input.Value);
                         continue;
@@ -159,7 +154,39 @@ public static class SetupWizard
         }
         finally
         {
+            Release(identified, io);
+        }
+    }
+
+    /// <summary>
+    /// Identification only helps the user recognise a panel. If its brightness cannot be confirmed
+    /// as restored, say so and keep going: stopping would also throw away every answer so far.
+    /// </summary>
+    private static IDisposable? Identify(
+        SetupModel model,
+        IWizardIo io,
+        IMonitorIdentifier identifier)
+    {
+        try
+        {
+            return identifier.Identify(model.Current, model.Index + 1, model.Monitors.Count);
+        }
+        catch (BrightnessRestoreException exception)
+        {
+            io.Report(exception.Message);
+            return null;
+        }
+    }
+
+    private static void Release(IDisposable? identified, IWizardIo io)
+    {
+        try
+        {
             identified?.Dispose();
+        }
+        catch (BrightnessRestoreException exception)
+        {
+            io.Report(exception.Message);
         }
     }
 

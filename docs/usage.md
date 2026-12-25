@@ -53,7 +53,7 @@ against simulated monitors.
 | `ddcmux settings export <monitor\|--all> <path>` | Save a snapshot file. |
 | `ddcmux settings diff <monitor\|--all> <path>` | Compare a snapshot with current values. |
 | `ddcmux settings import <monitor\|--all> <path> [--include-input]` | Apply a snapshot. |
-| `ddcmux power <on\|off\|toggle> <monitor\|--all>` | Turn monitors on or off. |
+| `ddcmux power <on\|off\|toggle> <monitor\|--all>` | Turn monitors off. Turning them [back on](#power) is not supported yet. |
 | `ddcmux identify <monitor\|--all> [--seconds <1-30>]` | Show which physical monitor is which. |
 
 ### Options
@@ -79,13 +79,15 @@ Run `ddcmux setup` the first time and whenever your monitor connections change. 
 3. Highlights one monitor at a time with an orange overlay and suggests an alias based on position, such
    as `TopLeft`, `TopRight`, or `Main`.
 4. Asks which source is on each input. Choose `(nothing connected)` only for an input you know is
-   unused.
+   unused. A source can be on one input per monitor, so choosing it for a second input clears the first,
+   and setup asks about that input again.
 
 The optional **Test an input** action switches one monitor at a time and always tries to switch it back.
 
 Running setup again merges your answers into the existing configuration. Monitors that are off keep
-their saved settings and alias. Cancelling changes nothing. Allow several minutes, because reading a
-monitor's capabilities is slow. Setup is interactive and has no `--json` form.
+their saved settings and alias. If you moved this computer to another input, setup asks what is on the old
+one. Cancelling changes nothing. Allow several minutes, because reading a monitor's capabilities is slow.
+Setup asks questions, so it needs an interactive terminal and has no `--json` form.
 
 Then check the result:
 
@@ -111,7 +113,8 @@ No problems found.
 │ 1     │ Home    │ 3 of 3   │ yes     │
 │ 2     │ Work    │ 3 of 3   │         │
 ╰───────┴─────────┴──────────┴─────────╯
-Bare 'ddcmux' advances through this order and wraps.
+Bare 'ddcmux' advances through this order and wraps. It skips a profile that no
+connected monitor has.
 
 > ddcmux switch Work
 ╭──────────┬─────┬────────┬─────────╮
@@ -260,8 +263,11 @@ ddcmux power <on|off|toggle> <monitor|--all>
 ```
 
 `off` uses a recoverable power state (`D6 = 4`). It can cut the monitor's control channel immediately,
-so the write is acknowledged but cannot be read-back verified. If `ddcmux power on` cannot reach the
-monitor afterward, use its power button.
+so the write is acknowledged but cannot be read-back verified.
+
+> **`ddcmux` cannot turn a monitor back on yet.** `power on` always reports `Unsupported` with exit code
+> `1`, and `power toggle` can only turn monitors off. Use the monitor's power button. This will change only
+> once power-on has been tested on real monitors.
 
 > **Warning:** `ddcmux set <monitor> D6 5` is a hazardous raw escape hatch, not a normal way to turn a
 > monitor off. It can leave the monitor unreachable until physical power cycling restores it.
@@ -372,7 +378,7 @@ For any other command, such as a **toggle** button, write a small batch file you
 
 ```bat
 @echo off
-"C:\Tools\ddcmux.exe" toggle "Work" "Home"
+"%LOCALAPPDATA%\Programs\ddcmux\ddcmux.exe" toggle "Work" "Home"
 exit /b %ERRORLEVEL%
 ```
 
@@ -460,7 +466,7 @@ A complete configuration for two sources, three monitors, and one settings profi
 
 | Field | Meaning |
 |---|---|
-| `sources` | Source names, in the order bare `ddcmux` cycles through them. |
+| `sources` | Source names, in the order bare `ddcmux` cycles through them. To remove one, delete it here. |
 | `desiredSource` | The last source requested. `ddcmux reconcile` reapplies it. |
 | `alias` | Your name for the monitor. |
 | `edidSerial` | How the monitor is recognized. Never use a `\\.\DISPLAYn` name, because Windows renumbers those. |

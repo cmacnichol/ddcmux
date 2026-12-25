@@ -139,7 +139,10 @@ public sealed class SetupModel
             // A readable current input is physical evidence that this PC is attached there.
             // It takes precedence over saved mappings because those may be stale.
             if (monitor.CurrentInput is { } current && monitor.Inputs.Contains(current))
-                labels[i][current] = 0;
+                AssignSource(labels[i], current, 0);
+
+            // Older saves could put one source on two inputs. Nothing here says which is right.
+            ClearSourcesOnSeveralInputs(labels[i]);
         }
 
         return new SetupModel(
@@ -326,7 +329,35 @@ public sealed class SetupModel
         if (command.SourceIndex is { } index && (index < 0 || index >= _sources.Count))
             throw new SetupException($"Source {index} is not in the list of {_sources.Count} sources.");
 
-        _labels[Index][command.Value] = command.SourceIndex;
+        AssignSource(_labels[Index], command.Value, command.SourceIndex);
+    }
+
+    /// <summary>
+    /// Records an answer, keeping each source on at most one input per monitor. Switching writes a
+    /// single input, so a second one left behind when a cable moves could be chosen instead. The
+    /// input that loses the source becomes unanswered, and the walk asks about it again.
+    /// </summary>
+    private static void AssignSource(Dictionary<uint, int?> labels, uint value, int? sourceIndex)
+    {
+        if (sourceIndex is not null)
+        {
+            foreach (var other in labels.Where(label => label.Value == sourceIndex).ToArray())
+                labels.Remove(other.Key);
+        }
+
+        labels[value] = sourceIndex;
+    }
+
+    private static void ClearSourcesOnSeveralInputs(Dictionary<uint, int?> labels)
+    {
+        var repeated = labels
+            .Where(label => label.Value is not null)
+            .GroupBy(label => label.Value)
+            .Where(group => group.Count() > 1)
+            .SelectMany(group => group)
+            .ToArray();
+        foreach (var label in repeated)
+            labels.Remove(label.Key);
     }
 
     private void RequireInProgress()
