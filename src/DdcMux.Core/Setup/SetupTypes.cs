@@ -31,6 +31,8 @@ public abstract record SetupCommand
     ///
     /// Indices rather than strings because spec section 8 makes the identical label string across
     /// monitors a correctness requirement: "Work laptop" and "work laptop" would split a switch.
+    ///
+    /// A source is on at most one input per monitor, so this clears any other input that had it.
     /// </summary>
     public sealed record LabelInput(uint Value, int? SourceIndex) : SetupCommand;
 

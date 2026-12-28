@@ -304,9 +304,10 @@ public sealed class IdentifierTests
         var hardware = new RejectedRestoreHardware(inner);
         var handle = new BrightnessFlashIdentifier(hardware).Identify(Panel(panel), 1, 3);
 
-        var thrown = Assert.Throws<InvalidOperationException>(() => handle.Dispose());
+        var thrown = Assert.Throws<BrightnessRestoreException>(() => handle.Dispose());
 
         Assert.Contains("restore", thrown.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1002", thrown.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -318,7 +319,7 @@ public sealed class IdentifierTests
         var hardware = new RejectFirstRestoreHardware(inner);
         var handle = new BrightnessFlashIdentifier(hardware).Identify(Panel(panel), 1, 3);
 
-        Assert.Throws<InvalidOperationException>(() => handle.Dispose());
+        Assert.Throws<BrightnessRestoreException>(() => handle.Dispose());
         Assert.NotEqual(original, panel.Values[VcpCode.Brightness]);
 
         handle.Dispose();

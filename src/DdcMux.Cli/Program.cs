@@ -228,9 +228,11 @@ public static class Program
               ddcmux settings diff <monitor|--all> <path>
               ddcmux settings import <monitor|--all> <path> [--include-input]
               ddcmux power <on|off|toggle> <monitor|--all>
-                managed power has no hard-off or numeric value path; off is acknowledged but cannot
-                be read-back verified. Raw `ddcmux set <monitor> D6 5` is hazardous and may require
-                physical power cycling to recover the panel.
+                'on' always fails for now, and 'toggle' can only turn monitors off: use the monitor's
+                power button to turn it back on. Managed power has no hard-off or numeric value path;
+                off is acknowledged but cannot be read-back verified.
+                Raw `ddcmux set <monitor> D6 5` is hazardous and may require physical power cycling
+                to recover the panel.
               ddcmux identify <monitor|--all> [--seconds <1-30>]
                 show a temporary overlay; brightness fallback is restored before reporting.
               ddcmux help                         this text

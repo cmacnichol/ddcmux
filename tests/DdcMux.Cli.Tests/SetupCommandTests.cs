@@ -3,6 +3,7 @@ using DdcMux.Cli.Setup;
 using DdcMux.Core;
 using DdcMux.Core.Setup;
 using DdcMux.TestSupport;
+using Spectre.Console;
 using static DdcMux.Core.Setup.SetupCommand;
 
 namespace DdcMux.Cli.Tests;
@@ -337,6 +338,38 @@ public sealed class SetupCommandTests : IDisposable
         Assert.True(launched, "A bare invocation with no profile did not route to setup.");
         Assert.True(runnerObservedLock, "First-run setup must reuse the caller's hardware lock.");
         Assert.Equal(0, hardware.WriteCalls);
+    }
+
+    [Theory]
+    [InlineData("setup")]
+    [InlineData]
+    public void WithoutAnInteractiveTerminalSetupIsRefusedWithoutTouchingMonitors(params string[] args)
+    {
+        var hardware = FakeHardware.ThreeMonitorRig();
+        var context = Context(hardware);
+        var original = SetupCommand.CanPrompt;
+        var originalConsole = AnsiConsole.Console;
+
+        try
+        {
+            SetupCommand.CanPrompt = () => false;
+            AnsiConsole.Record();
+
+            Assert.Equal((int)ExitCode.ConfigError, Program.Run(args, () => context));
+
+            var shown = string.Join(' ', AnsiConsole.ExportText().Split(
+                (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            Assert.Contains("needs an interactive terminal", shown, StringComparison.Ordinal);
+        }
+        finally
+        {
+            SetupCommand.CanPrompt = original;
+            AnsiConsole.Console = originalConsole;
+        }
+
+        Assert.Equal(0, hardware.EnumerateCalls);
+        Assert.Equal(0, hardware.WriteCalls);
+        Assert.False(File.Exists(_configPath));
     }
 
     [Fact]

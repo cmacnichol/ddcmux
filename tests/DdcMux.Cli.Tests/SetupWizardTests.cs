@@ -419,6 +419,38 @@ public sealed class SetupWizardTests
     }
 
     [Fact]
+    public void AnUnconfirmedBrightnessRestoreIsReportedAndTheWalkKeepsItsAnswers()
+    {
+        var hardware = FakeHardware.ThreeMonitorRig();
+        var model = TwoPanels(hardware);
+        var answers = model.UnansweredInputs
+            .Select(value => (WizardAction)new WizardAction.Apply(new LabelInput(value, null)));
+        var io = new ScriptedWizardIo(
+            [.. answers, new WizardAction.Apply(new Next()), new WizardAction.Cancel()]);
+
+        var saved = SetupWizard.Run(
+            model, io, new UnrestorableIdentifier(), new InputProbe(hardware));
+
+        Assert.False(saved);
+        Assert.Equal(1, model.Index);
+
+        // The first panel fails when it is released, the second as soon as it is identified.
+        Assert.Equal(["release failed", "identify failed"], io.Messages);
+    }
+
+    [Fact]
+    public void AnUnconfirmedBrightnessRestoreAtTheEndOfTheWalkIsReported()
+    {
+        var hardware = FakeHardware.ThreeMonitorRig();
+        var io = new ScriptedWizardIo(new WizardAction.Cancel());
+
+        Assert.False(SetupWizard.Run(
+            TwoPanels(hardware), io, new UnrestorableIdentifier(), new InputProbe(hardware)));
+
+        Assert.Equal(["release failed"], io.Messages);
+    }
+
+    [Fact]
     public void AThrowingNextReleasesTheIdentifierAndPropagates()
     {
         var hardware = FakeHardware.ThreeMonitorRig();
@@ -695,6 +727,25 @@ public sealed class SetupWizardTests
         public void ReportProbe(ProbeResult result) => reportProbe?.Invoke(result);
 
         public string AskThisPcName(string suggested) => suggested;
+    }
+
+    private sealed class UnrestorableIdentifier : IMonitorIdentifier
+    {
+        private bool _identified;
+
+        public IDisposable Identify(SetupMonitor monitor, int ordinal, int total)
+        {
+            if (_identified)
+                throw new BrightnessRestoreException("identify failed");
+
+            _identified = true;
+            return new Handle();
+        }
+
+        private sealed class Handle : IDisposable
+        {
+            public void Dispose() => throw new BrightnessRestoreException("release failed");
+        }
     }
 
     private sealed class ThrowingOnSecondIdentifier : IMonitorIdentifier

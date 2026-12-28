@@ -47,6 +47,18 @@ public sealed class BuildContractTests
             releaseCopy.Attribute("DestinationFiles")?.Value);
     }
 
+    /// <summary>Otherwise a DLL planted beside ddcmux.exe is loaded in place of the Windows one.</summary>
+    [Fact]
+    public void CliProjectLimitsStartupDllLoadingToSystem32()
+    {
+        var project = XDocument.Load(Path.Combine(
+            FindRepositoryRoot(), "src", "DdcMux.Cli", "DdcMux.Cli.csproj"));
+
+        Assert.Contains(
+            project.Descendants("LinkerArg"),
+            argument => argument.Attribute("Include")?.Value == "/DEPENDENTLOADFLAG:0x800");
+    }
+
     /// <summary>A package added to the executable needs its license notice added too.</summary>
     [Fact]
     public void ThirdPartyNoticesCoverEveryShippedPackage()

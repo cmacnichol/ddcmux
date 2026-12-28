@@ -10,6 +10,19 @@ public sealed class SetupModelTests
         new(new MonitorIdentity(serial, "Q27G2G4", 268), $@"\\.\DISPLAY{serial}",
             new ScreenBounds(left, 0, 1920, 1080), primary, [15u, 17u, 18u], current);
 
+    private static DdcMuxConfig ExistingWithInputs(params (uint Value, string? Label)[] inputs) => new()
+    {
+        Sources = ["This PC", "Work laptop"],
+        Monitors =
+        [
+            new MonitorConfig
+            {
+                Alias = "Desk", EdidSerial = "1002", Model = "Q27G2G4", Uid = 268,
+                Inputs = [.. inputs.Select(input => new InputMapping { Value = input.Value, Label = input.Label })]
+            }
+        ]
+    };
+
     private static SetupModel TwoPanels() =>
         SetupModel.Create([Panel("1002", 0), Panel("1001", 1920)], "This PC");
 
@@ -469,6 +482,56 @@ public sealed class SetupModelTests
 
         Assert.True(model.IsAnswered(17));
         Assert.Equal(0, model.LabelOf(17));
+    }
+
+    [Fact]
+    public void MovingThisPcToAnotherInputAsksAgainAboutTheOldOne()
+    {
+        // Saved with this PC on 15; the cable is now on 17.
+        var existing = ExistingWithInputs((15, "This PC"), (17, null), (18, "Work laptop"));
+
+        var model = SetupModel.Create([Panel("1002", 0)], "This PC", existing);
+
+        Assert.Equal(0, model.LabelOf(17));
+        Assert.Equal([15u], model.UnansweredInputs);
+        Assert.Equal(1, model.LabelOf(18));
+    }
+
+    [Fact]
+    public void ASourceSavedOnTwoInputsIsAskedAboutAgainUnlessTheCurrentInputSettlesIt()
+    {
+        var existing = ExistingWithInputs((15, "This PC"), (17, "This PC"));
+
+        var settled = SetupModel.Create([Panel("1002", 0)], "This PC", existing);
+        var unsettled = SetupModel.Create([Panel("1002", 0, current: null)], "This PC", existing);
+
+        Assert.Equal(0, settled.LabelOf(17));
+        Assert.Equal([15u, 18u], settled.UnansweredInputs);
+        Assert.Equal([15u, 17u, 18u], unsettled.UnansweredInputs);
+    }
+
+    [Fact]
+    public void ChoosingASourceForAnotherInputMovesItRatherThanRepeatingIt()
+    {
+        var model = TwoPanels();
+        model.Apply(new AddSource("Work laptop"));
+        model.Apply(new LabelInput(18, 1));
+
+        model.Apply(new LabelInput(15, 1));
+
+        Assert.Equal(1, model.LabelOf(15));
+        Assert.Equal([18u], model.UnansweredInputs);
+        Assert.Throws<SetupException>(() => model.Apply(new Next()));
+    }
+
+    [Fact]
+    public void SeveralInputsCanHaveNothingConnected()
+    {
+        var model = TwoPanels();
+        model.Apply(new LabelInput(15, null));
+        model.Apply(new LabelInput(18, null));
+
+        Assert.Empty(model.UnansweredInputs);
     }
 
     [Fact]

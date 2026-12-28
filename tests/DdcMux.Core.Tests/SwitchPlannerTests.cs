@@ -228,10 +228,63 @@ public class SwitchPlannerTests
     {
         var cfg = RigConfig();
         cfg.Sources.Add("Console");
+        cfg.FindByAlias("TopLeft")!.Inputs.Add(new InputMapping { Value = 15, Label = "Console" });
         var planner = PlannerFor(FakeHardware.ThreeMonitorRig(), cfg);
 
         Assert.Equal("Console", planner.NextSource("Work"));
         Assert.Equal("Home", planner.NextSource("Console"));
+    }
+
+    [Fact]
+    public void NextSourceSkipsASourceThatIsOnNoInput()
+    {
+        var cfg = RigConfig();
+        cfg.Sources.Insert(0, "Leftover");
+        cfg.Sources.Insert(2, "Typo");
+        var planner = PlannerFor(FakeHardware.ThreeMonitorRig(), cfg);
+
+        Assert.Equal("Work", planner.NextSource("Home"));
+        Assert.Equal("Home", planner.NextSource("Work"));
+        Assert.Equal("Home", planner.NextSource(null));
+    }
+
+    [Fact]
+    public void NextSourceSkipsASourceOnlyADisconnectedMonitorHas()
+    {
+        var cfg = RigConfig();
+        cfg.Sources.Insert(1, "Console");
+        cfg.FindByAlias("TopLeft")!.Inputs.Add(new InputMapping { Value = 15, Label = "Console" });
+        var hardware = FakeHardware.ThreeMonitorRig();
+        hardware.PanelBySerial("1002").Absent = true;
+
+        Assert.Equal("Work", PlannerFor(hardware, cfg).NextSource("Home"));
+
+        hardware.PanelBySerial("1002").Absent = false;
+        Assert.Equal("Console", PlannerFor(hardware, cfg).NextSource("Home"));
+    }
+
+    [Fact]
+    public void NextSourceStillNamesAMappedSourceWhenNoMonitorIsConnected()
+    {
+        var hardware = FakeHardware.ThreeMonitorRig();
+        foreach (var serial in new[] { "1002", "1001", "DEMO000001" })
+            hardware.PanelBySerial(serial).Absent = true;
+        var cfg = RigConfig();
+        cfg.Sources.Insert(0, "Leftover");
+
+        Assert.Equal("Home", PlannerFor(hardware, cfg).NextSource(null));
+    }
+
+    [Fact]
+    public void NextSourceRejectsAConfigurationWithNoSourceOnAnyInput()
+    {
+        var cfg = RigConfig();
+        foreach (var monitor in cfg.Monitors) monitor.Inputs.Clear();
+
+        var ex = Assert.Throws<SwitchPlanException>(
+            () => PlannerFor(FakeHardware.ThreeMonitorRig(), cfg).NextSource("Home"));
+
+        Assert.Contains("ddcmux setup", ex.Message, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -54,10 +54,34 @@ public static class DoctorFlow
             }
         }
 
+        foreach (var monitor in ctx.Config.Monitors)
+        {
+            foreach (var group in monitor.Inputs
+                         .Where(input => input.Label is not null)
+                         .GroupBy(input => input.Label!, StringComparer.OrdinalIgnoreCase)
+                         .Where(group => group.Count() > 1))
+            {
+                findings.Add(new DoctorFinding(
+                    monitor.Alias,
+                    false,
+                    $"Source '{group.Key}' is on inputs " +
+                    $"{string.Join(" and ", group.Select(input => input.Value))}, so ddcmux always " +
+                    $"selects input {monitor.InputForLabel(group.Key)}. Run 'ddcmux setup' to choose one."));
+            }
+        }
+
         foreach (var source in ctx.Config.Sources)
         {
             var mapped = ctx.Config.Monitors.Count(monitor => monitor.InputForLabel(source) is not null);
-            if (mapped > 0 && mapped < ctx.Config.Monitors.Count)
+            if (mapped == 0)
+            {
+                findings.Add(new DoctorFinding(
+                    source,
+                    false,
+                    $"Source '{source}' is not on any monitor input, so switching to it does nothing. " +
+                    "Run 'ddcmux setup' to choose its input, or delete it from 'sources' in config.json."));
+            }
+            else if (mapped < ctx.Config.Monitors.Count)
             {
                 findings.Add(new DoctorFinding(
                     source,

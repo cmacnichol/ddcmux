@@ -34,7 +34,7 @@ public sealed class PowerPlannerTests
         var result = Assert.Single(plan.PreflightResults);
         Assert.Equal(VcpOperationOutcome.Unsupported, result.Outcome);
         Assert.Equal(1u, result.Target);
-        Assert.Contains("character", result.Detail!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("power button", result.Detail!, StringComparison.Ordinal);
         Assert.Equal(0, hardware.ReadCalls);
     }
 
@@ -69,7 +69,7 @@ public sealed class PowerPlannerTests
         Assert.Equal(VcpOperationOutcome.Unsupported, result.Outcome);
         Assert.Equal(current, result.Before);
         Assert.Equal(1u, result.Target);
-        Assert.Contains("character", result.Detail!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("power button", result.Detail!, StringComparison.Ordinal);
         Assert.Equal(1, hardware.ReadCalls);
     }
 

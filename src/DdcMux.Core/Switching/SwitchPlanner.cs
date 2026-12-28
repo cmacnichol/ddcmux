@@ -113,6 +113,9 @@ public sealed class SwitchPlanner(MonitorResolver resolver, DdcMuxConfig config)
     /// <summary>
     /// Advances through the configured source order. An unknown or unreadable active source starts
     /// from the first configured source so repeated default invocations remain predictable.
+    ///
+    /// Sources that cannot change a connected monitor are skipped. Selecting one would leave every
+    /// input as it was, so the next press would select it again and never get past it.
     /// </summary>
     public string NextSource(string? active)
     {
@@ -123,8 +126,23 @@ public sealed class SwitchPlanner(MonitorResolver resolver, DdcMuxConfig config)
         var index = config.Sources.FindIndex(
             source => string.Equals(source, active, StringComparison.OrdinalIgnoreCase));
 
-        return index < 0
-            ? config.Sources[0]
-            : config.Sources[(index + 1) % config.Sources.Count];
+        var order = Enumerable.Range(1, config.Sources.Count)
+            .Select(step => config.Sources[(index + step) % config.Sources.Count])
+            .ToArray();
+
+        // With nothing connected, still name a mapped source so the caller reports the missing
+        // monitors rather than a configuration problem.
+        return order.FirstOrDefault(IsOnAConnectedMonitor)
+               ?? order.FirstOrDefault(source => MonitorsWith(source).Any())
+               ?? throw new SwitchPlanException(
+                   "No source is on any monitor input. Run 'ddcmux setup' to choose an input for " +
+                   "each source.");
     }
+
+    private bool IsOnAConnectedMonitor(string source) =>
+        MonitorsWith(source).Any(monitor =>
+            MonitorResolver.WithSerial(resolver.Snapshot(), monitor.EdidSerial).Count > 0);
+
+    private IEnumerable<MonitorConfig> MonitorsWith(string source) =>
+        config.Monitors.Where(monitor => monitor.InputForLabel(source) is not null);
 }
